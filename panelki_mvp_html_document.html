@@ -1,0 +1,1367 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Панельки: Собери двор — MVP v0.5</title>
+  <style>
+    :root {
+      --bg: #f7f1df;
+      --bg-2: #efe3c4;
+      --panel: rgba(255, 252, 238, 0.88);
+      --panel-solid: #fff9e8;
+      --ink: #2b2418;
+      --muted: #766b58;
+      --line: rgba(43, 36, 24, 0.14);
+      --green: #5eb86d;
+      --green-dark: #2f8b4a;
+      --red: #ee715f;
+      --yellow: #f3bf4f;
+      --blue: #66a6d9;
+      --violet: #9a75dc;
+      --orange: #ed8c45;
+      --shadow: 0 18px 50px rgba(54, 39, 10, 0.16);
+      --soft-shadow: 0 10px 28px rgba(54, 39, 10, 0.12);
+      --radius-xl: 30px;
+      --radius-lg: 22px;
+      --radius-md: 16px;
+      --font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    [data-theme="dark"] {
+      --bg: #171716;
+      --bg-2: #24221b;
+      --panel: rgba(37, 35, 29, 0.9);
+      --panel-solid: #24221d;
+      --ink: #fff2ce;
+      --muted: #c7b992;
+      --line: rgba(255, 242, 206, 0.16);
+      --shadow: 0 18px 50px rgba(0, 0, 0, 0.36);
+      --soft-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      font-family: var(--font);
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 12%, rgba(94, 184, 109, 0.22), transparent 26%),
+        radial-gradient(circle at 88% 8%, rgba(102, 166, 217, 0.18), transparent 28%),
+        radial-gradient(circle at 84% 86%, rgba(237, 140, 69, 0.16), transparent 28%),
+        linear-gradient(135deg, var(--bg), var(--bg-2));
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(30deg, rgba(43, 36, 24, 0.035) 12%, transparent 12.5%, transparent 87%, rgba(43, 36, 24, 0.035) 87.5%, rgba(43, 36, 24, 0.035)),
+        linear-gradient(150deg, rgba(43, 36, 24, 0.035) 12%, transparent 12.5%, transparent 87%, rgba(43, 36, 24, 0.035) 87.5%, rgba(43, 36, 24, 0.035));
+      background-size: 42px 74px;
+      opacity: 0.45;
+      mask-image: linear-gradient(to bottom, black, transparent 70%);
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    .progress {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 5px;
+      width: 0%;
+      background: linear-gradient(90deg, var(--green), var(--yellow), var(--orange), var(--violet));
+      z-index: 30;
+      box-shadow: 0 0 16px rgba(243, 191, 79, 0.7);
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: 300px minmax(0, 1fr);
+      gap: 24px;
+      max-width: 1540px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 20px;
+      align-self: start;
+      height: calc(100vh - 40px);
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-xl);
+      background: var(--panel);
+      backdrop-filter: blur(16px);
+      box-shadow: var(--soft-shadow);
+      overflow: hidden;
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand-mark {
+      width: 48px;
+      height: 48px;
+      display: grid;
+      place-items: center;
+      border-radius: 16px;
+      background: linear-gradient(135deg, var(--green), var(--yellow));
+      box-shadow: 0 10px 24px rgba(94, 184, 109, 0.28);
+      font-size: 26px;
+      transform: rotate(-5deg);
+    }
+
+    .brand small {
+      display: block;
+      color: var(--muted);
+      margin-top: 4px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+
+    .controls {
+      display: grid;
+      gap: 10px;
+      margin: 16px 0;
+    }
+
+    .search-wrap {
+      position: relative;
+    }
+
+    .search-wrap input {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 12px 14px 12px 40px;
+      background: rgba(255,255,255,0.42);
+      color: var(--ink);
+      outline: none;
+      font-weight: 650;
+    }
+
+    [data-theme="dark"] .search-wrap input { background: rgba(255,255,255,0.06); }
+
+    .search-wrap span {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      opacity: 0.72;
+    }
+
+    .button-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    button, .fake-button {
+      border: 0;
+      cursor: pointer;
+      border-radius: 16px;
+      padding: 11px 12px;
+      font-weight: 850;
+      color: var(--ink);
+      background: rgba(255,255,255,0.48);
+      border: 1px solid var(--line);
+      transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
+    }
+
+    button:hover, .fake-button:hover { transform: translateY(-2px); box-shadow: var(--soft-shadow); }
+
+    .primary-btn {
+      background: linear-gradient(135deg, var(--yellow), var(--orange));
+      color: #2b2418;
+      border-color: transparent;
+    }
+
+    .toc {
+      height: calc(100vh - 228px);
+      overflow: auto;
+      padding-right: 6px;
+    }
+
+    .toc::-webkit-scrollbar { width: 8px; }
+    .toc::-webkit-scrollbar-thumb { background: rgba(118,107,88,.35); border-radius: 999px; }
+
+    .toc a {
+      display: grid;
+      grid-template-columns: 28px 1fr;
+      gap: 8px;
+      align-items: center;
+      padding: 9px 10px;
+      margin: 3px 0;
+      border-radius: 13px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 760;
+      line-height: 1.25;
+    }
+
+    .toc a:hover, .toc a.active {
+      color: var(--ink);
+      background: rgba(94, 184, 109, 0.14);
+    }
+
+    .toc b {
+      display: grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 9px;
+      background: rgba(43, 36, 24, 0.08);
+      font-size: 11px;
+    }
+
+    main { min-width: 0; }
+
+    .hero {
+      position: relative;
+      min-height: 620px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.02fr) minmax(360px, 0.98fr);
+      gap: 28px;
+      align-items: center;
+      padding: 44px;
+      border: 1px solid var(--line);
+      border-radius: 44px;
+      background: var(--panel);
+      backdrop-filter: blur(18px);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      right: -70px;
+      top: -80px;
+      width: 310px;
+      height: 310px;
+      background: radial-gradient(circle, rgba(243, 191, 79, 0.34), transparent 67%);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      width: fit-content;
+      padding: 9px 13px;
+      border-radius: 999px;
+      background: rgba(94, 184, 109, 0.15);
+      color: var(--green-dark);
+      border: 1px solid rgba(94, 184, 109, 0.24);
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    [data-theme="dark"] .pill { color: #9cf0a9; }
+
+    h1 {
+      margin: 18px 0 10px;
+      font-size: clamp(44px, 6vw, 92px);
+      line-height: 0.88;
+      letter-spacing: -0.07em;
+    }
+
+    .subtitle {
+      max-width: 780px;
+      margin: 0;
+      color: var(--muted);
+      font-size: clamp(18px, 2vw, 26px);
+      line-height: 1.42;
+      font-weight: 700;
+    }
+
+    .hero-callout {
+      margin-top: 26px;
+      padding: 20px;
+      border-radius: 24px;
+      background: linear-gradient(135deg, rgba(102, 166, 217, 0.16), rgba(154, 117, 220, 0.11));
+      border: 1px solid var(--line);
+      font-size: 20px;
+      line-height: 1.42;
+      font-weight: 900;
+    }
+
+    .hero-actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 26px;
+    }
+
+    .yard-stage {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-height: 500px;
+      perspective: 900px;
+    }
+
+    .iso-board {
+      position: relative;
+      width: min(92vw, 470px);
+      height: min(92vw, 470px);
+      transform: rotateX(58deg) rotateZ(-45deg);
+      transform-style: preserve-3d;
+      animation: floatBoard 5s ease-in-out infinite;
+    }
+
+    @keyframes floatBoard {
+      0%, 100% { translate: 0 0; }
+      50% { translate: 0 -10px; }
+    }
+
+    .tile {
+      position: absolute;
+      width: calc(100% / 6 - 5px);
+      height: calc(100% / 6 - 5px);
+      border-radius: 13px;
+      background: linear-gradient(135deg, rgba(94, 184, 109, 0.38), rgba(130, 190, 92, 0.22));
+      border: 1px solid rgba(43, 36, 24, 0.1);
+      box-shadow: inset 0 0 0 2px rgba(255,255,255,0.14), 0 8px 0 rgba(84, 65, 26, 0.10);
+    }
+
+    .tile:nth-child(3n) { background: linear-gradient(135deg, rgba(243, 191, 79, 0.32), rgba(94, 184, 109, 0.24)); }
+    .tile:nth-child(5n) { background: linear-gradient(135deg, rgba(102, 166, 217, 0.22), rgba(94, 184, 109, 0.30)); }
+
+    .obj {
+      position: absolute;
+      display: grid;
+      place-items: center;
+      width: 48px;
+      height: 48px;
+      border-radius: 18px;
+      font-size: 27px;
+      background: var(--panel-solid);
+      border: 1px solid rgba(43, 36, 24, 0.14);
+      box-shadow: 0 16px 24px rgba(43, 36, 24, 0.18);
+      transform: rotateZ(45deg) rotateX(-58deg) translateZ(60px);
+      animation: objectBounce 2.7s ease-in-out infinite;
+      z-index: 5;
+    }
+
+    .obj:nth-of-type(2n) { animation-delay: .25s; }
+    .obj:nth-of-type(3n) { animation-delay: .55s; }
+
+    @keyframes objectBounce {
+      0%, 100% { margin-top: 0; }
+      50% { margin-top: -7px; }
+    }
+
+    .stat-float {
+      position: absolute;
+      display: grid;
+      gap: 8px;
+      left: 0;
+      bottom: 16px;
+      width: 230px;
+      padding: 16px;
+      border-radius: 22px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      box-shadow: var(--soft-shadow);
+      backdrop-filter: blur(12px);
+    }
+
+    .stat-row {
+      display: grid;
+      grid-template-columns: 44px 1fr auto;
+      gap: 10px;
+      align-items: center;
+      font-weight: 850;
+    }
+
+    .bar {
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(43,36,24,.10);
+      overflow: hidden;
+    }
+
+    .fill { display:block; height:100%; border-radius:inherit; background: var(--green); width: 66%; }
+    .fill.chaos { background: var(--orange); width: 42%; }
+    .fill.score { background: var(--blue); width: 78%; }
+
+    .section {
+      margin-top: 24px;
+      padding: 34px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-xl);
+      background: var(--panel);
+      backdrop-filter: blur(18px);
+      box-shadow: var(--soft-shadow);
+      scroll-margin-top: 20px;
+    }
+
+    .section-header {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 16px;
+      align-items: start;
+      margin-bottom: 18px;
+    }
+
+    .num {
+      display: grid;
+      place-items: center;
+      min-width: 48px;
+      height: 48px;
+      padding: 0 10px;
+      border-radius: 17px;
+      background: linear-gradient(135deg, var(--green), var(--yellow));
+      color: #2b2418;
+      font-weight: 950;
+      box-shadow: 0 10px 18px rgba(94, 184, 109, 0.22);
+    }
+
+    h2 {
+      margin: 0;
+      font-size: clamp(28px, 3.4vw, 46px);
+      letter-spacing: -0.045em;
+      line-height: 1.02;
+    }
+
+    h3 {
+      margin: 26px 0 12px;
+      font-size: 24px;
+      letter-spacing: -0.02em;
+    }
+
+    p, li {
+      color: var(--muted);
+      line-height: 1.68;
+      font-weight: 620;
+      font-size: 16px;
+    }
+
+    p.lead {
+      color: var(--ink);
+      font-size: 19px;
+      font-weight: 820;
+      line-height: 1.55;
+    }
+
+    ul, ol { padding-left: 22px; }
+
+    strong { color: var(--ink); }
+
+    blockquote {
+      margin: 18px 0;
+      padding: 18px 20px;
+      border-left: 6px solid var(--green);
+      border-radius: 18px;
+      background: rgba(94, 184, 109, 0.12);
+      font-weight: 900;
+      font-size: 20px;
+      line-height: 1.5;
+    }
+
+    .grid {
+      display: grid;
+      gap: 16px;
+    }
+
+    .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+    .card {
+      position: relative;
+      padding: 20px;
+      border-radius: 24px;
+      background: rgba(255,255,255,0.42);
+      border: 1px solid var(--line);
+      box-shadow: 0 10px 20px rgba(54, 39, 10, 0.08);
+      overflow: hidden;
+    }
+
+    [data-theme="dark"] .card { background: rgba(255,255,255,0.055); }
+
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 6px;
+      background: var(--green);
+      opacity: .86;
+    }
+
+    .card.red::before { background: var(--red); }
+    .card.yellow::before { background: var(--yellow); }
+    .card.blue::before { background: var(--blue); }
+    .card.violet::before { background: var(--violet); }
+    .card.orange::before { background: var(--orange); }
+
+    .card h4 {
+      margin: 0 0 8px;
+      font-size: 19px;
+      letter-spacing: -0.02em;
+    }
+
+    .card p { margin: 0; }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 11px;
+      border-radius: 999px;
+      background: rgba(43, 36, 24, 0.07);
+      color: var(--ink);
+      font-weight: 850;
+      font-size: 13px;
+      border: 1px solid var(--line);
+    }
+
+    .mini-board {
+      display: grid;
+      grid-template-columns: repeat(5, 26px);
+      gap: 5px;
+      margin: 14px 0 2px;
+      width: max-content;
+    }
+
+    .mini-cell {
+      width: 26px;
+      height: 26px;
+      display: grid;
+      place-items: center;
+      border-radius: 8px;
+      background: rgba(43,36,24,.08);
+      font-size: 15px;
+      font-weight: 900;
+    }
+
+    .mini-cell.on { background: rgba(94,184,109,.28); }
+    .mini-cell.rare { background: rgba(154,117,220,.32); box-shadow: 0 0 0 2px rgba(154,117,220,.18) inset; }
+
+    .recipe-card {
+      padding: 22px;
+      border-radius: 28px;
+      background:
+        radial-gradient(circle at 82% 10%, rgba(255,255,255,.32), transparent 26%),
+        linear-gradient(135deg, rgba(102,166,217,.18), rgba(154,117,220,.12));
+      border: 1px solid var(--line);
+      box-shadow: var(--soft-shadow);
+    }
+
+    .recipe-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .rare-icon {
+      width: 58px;
+      height: 58px;
+      display: grid;
+      place-items: center;
+      border-radius: 22px;
+      background: linear-gradient(135deg, var(--violet), var(--yellow));
+      font-size: 31px;
+      box-shadow: 0 0 24px rgba(154,117,220,.32);
+      animation: rareSpin 8s linear infinite;
+    }
+
+    @keyframes rareSpin {
+      0% { filter: hue-rotate(0deg); }
+      100% { filter: hue-rotate(360deg); }
+    }
+
+    .tag {
+      padding: 7px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.46);
+      border: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+
+    .event-screen {
+      position: relative;
+      min-height: 270px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      padding: 28px;
+      border-radius: 34px;
+      background:
+        radial-gradient(circle at center, rgba(243,191,79,.38), transparent 35%),
+        linear-gradient(135deg, rgba(43,36,24,.78), rgba(43,36,24,.55));
+      overflow: hidden;
+      color: #fff9e8;
+    }
+
+    .event-screen::before,
+    .event-screen::after {
+      content: "";
+      position: absolute;
+      width: 180px;
+      height: 180px;
+      border-radius: 50%;
+      border: 2px dashed rgba(255,249,232,.28);
+      animation: orbit 10s linear infinite;
+    }
+
+    .event-screen::after { width: 260px; height: 260px; animation-duration: 15s; animation-direction: reverse; }
+
+    @keyframes orbit { to { transform: rotate(360deg); } }
+
+    .event-inner { position: relative; z-index: 1; }
+    .event-inner .big { font-size: 74px; filter: drop-shadow(0 14px 20px rgba(0,0,0,.28)); }
+    .event-inner h3 { color: #fff9e8; margin: 8px 0; font-size: 34px; }
+    .event-inner p { color: rgba(255,249,232,.82); margin: 0 auto; max-width: 560px; }
+
+    .timeline {
+      position: relative;
+      display: grid;
+      gap: 14px;
+      margin-top: 18px;
+    }
+
+    .timeline::before {
+      content: "";
+      position: absolute;
+      left: 24px;
+      top: 10px;
+      bottom: 10px;
+      width: 3px;
+      background: linear-gradient(var(--green), var(--yellow), var(--orange));
+      border-radius: 999px;
+    }
+
+    .step {
+      position: relative;
+      display: grid;
+      grid-template-columns: 52px 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    .dot {
+      width: 50px;
+      height: 50px;
+      display: grid;
+      place-items: center;
+      border-radius: 18px;
+      background: var(--panel-solid);
+      border: 1px solid var(--line);
+      box-shadow: var(--soft-shadow);
+      font-weight: 950;
+      z-index: 1;
+    }
+
+    .highlight {
+      padding: 18px 20px;
+      border-radius: 22px;
+      background: linear-gradient(135deg, rgba(94,184,109,.16), rgba(243,191,79,.14));
+      border: 1px solid var(--line);
+    }
+
+    .object-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .object-item {
+      display: grid;
+      gap: 8px;
+      place-items: center;
+      text-align: center;
+      padding: 14px 8px;
+      border-radius: 18px;
+      background: rgba(255,255,255,.38);
+      border: 1px solid var(--line);
+      font-weight: 850;
+      min-height: 104px;
+    }
+
+    [data-theme="dark"] .object-item { background: rgba(255,255,255,.05); }
+    .object-item span { font-size: 34px; }
+    .object-item small { color: var(--muted); font-weight: 850; }
+
+    .compare {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .mvp-list, .not-list {
+      padding: 22px;
+      border-radius: 26px;
+      border: 1px solid var(--line);
+    }
+
+    .mvp-list { background: rgba(94,184,109,.12); }
+    .not-list { background: rgba(238,113,95,.10); }
+
+    .mvp-list h3, .not-list h3 { margin-top: 0; }
+
+    .kbd {
+      display: inline-grid;
+      place-items: center;
+      min-width: 24px;
+      height: 24px;
+      padding: 0 7px;
+      border-radius: 8px;
+      background: rgba(43,36,24,.1);
+      font-size: 12px;
+      font-weight: 950;
+    }
+
+    details {
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 0;
+      background: rgba(255,255,255,.27);
+      overflow: hidden;
+    }
+
+    [data-theme="dark"] details { background: rgba(255,255,255,.04); }
+
+    summary {
+      cursor: pointer;
+      padding: 16px 18px;
+      font-weight: 950;
+      list-style: none;
+    }
+
+    summary::-webkit-details-marker { display:none; }
+    details .details-body { padding: 0 18px 18px; }
+
+    .footer {
+      padding: 34px;
+      margin: 24px 0 8px;
+      border-radius: var(--radius-xl);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      box-shadow: var(--soft-shadow);
+      text-align: center;
+    }
+
+    .hidden-by-search { display: none !important; }
+
+    .mobile-topbar {
+      display: none;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      padding: 12px;
+      background: var(--panel);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--line);
+    }
+
+    @media (max-width: 1080px) {
+      .app-shell { grid-template-columns: 1fr; padding: 14px; }
+      .sidebar { display: none; }
+      .mobile-topbar { display: grid; gap: 10px; }
+      .hero { grid-template-columns: 1fr; padding: 28px; min-height: auto; }
+      .yard-stage { min-height: 430px; }
+      .grid.three, .grid.four, .object-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 680px) {
+      .section { padding: 22px; border-radius: 26px; }
+      .hero { padding: 22px; border-radius: 30px; }
+      .grid.two, .grid.three, .grid.four, .compare { grid-template-columns: 1fr; }
+      .object-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .section-header { grid-template-columns: 1fr; }
+      .yard-stage { min-height: 360px; }
+      .stat-float { position: relative; width: 100%; bottom: auto; margin-top: 20px; }
+      .iso-board { width: 330px; height: 330px; }
+      .obj { width: 40px; height: 40px; font-size: 22px; }
+    }
+
+    @media print {
+      body { background: white; }
+      .sidebar, .mobile-topbar, .progress, .hero-actions, .yard-stage { display: none; }
+      .app-shell { display: block; padding: 0; }
+      .section, .hero, .footer { box-shadow: none; break-inside: avoid; background: white; }
+      button { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress" id="progress"></div>
+
+  <div class="mobile-topbar">
+    <div class="brand">
+      <div class="brand-mark">🏘️</div>
+      <div><strong>Панельки</strong><small>MVP v0.5</small></div>
+    </div>
+    <div class="search-wrap"><span>🔎</span><input id="mobileSearch" type="search" placeholder="Поиск по документу" /></div>
+    <div class="button-row">
+      <button class="primary-btn" data-action="theme">Тема</button>
+      <button data-action="print">Печать</button>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">🏘️</div>
+        <div>
+          <strong>Панельки</strong>
+          <small>Собери двор · v0.5</small>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="search-wrap"><span>🔎</span><input id="search" type="search" placeholder="Поиск: крафт, уют, ЖКХ…" /></div>
+        <div class="button-row">
+          <button class="primary-btn" data-action="theme">Тема</button>
+          <button data-action="print">Печать</button>
+        </div>
+      </div>
+      <nav class="toc" id="toc"></nav>
+    </aside>
+
+    <main>
+      <section class="hero" id="top">
+        <div>
+          <div class="pill">🎮 Оффлайн 2.5D карточный пазл</div>
+          <h1>Панельки:<br />Собери двор</h1>
+          <p class="subtitle">Собери двор. Держи уют. Открывай крафты. Трать ЖКХ-жетоны. Зашарь результат.</p>
+          <div class="hero-callout">Главное правило: если нужные предметы стоят рядом и соединены сторонами, происходит крафт. Порядок постановки не важен. Линия не обязательна.</div>
+          <div class="hero-actions">
+            <a class="fake-button primary-btn" href="#s35">Финальное описание</a>
+            <a class="fake-button" href="#s17">5 крафтов MVP</a>
+            <a class="fake-button" href="#s32">Что входит в MVP</a>
+          </div>
+        </div>
+
+        <div class="yard-stage" aria-label="Изометрическое поле 6 на 6">
+          <div class="iso-board" id="isoBoard"></div>
+          <div class="obj" style="left: 57%; top: 15%;">🌳</div>
+          <div class="obj" style="left: 43%; top: 31%;">🪑</div>
+          <div class="obj" style="left: 62%; top: 40%;">🌷</div>
+          <div class="obj" style="left: 35%; top: 48%;">👵</div>
+          <div class="obj" style="left: 55%; top: 58%;">🛴</div>
+          <div class="obj" style="left: 70%; top: 54%;">🚗</div>
+          <div class="stat-float">
+            <div class="stat-row"><span>🏆</span><div class="bar"><i class="fill score"></i></div><b>18 420</b></div>
+            <div class="stat-row"><span>🌿</span><div class="bar"><i class="fill"></i></div><b>64</b></div>
+            <div class="stat-row"><span>🔥</span><div class="bar"><i class="fill chaos"></i></div><b>71</b></div>
+            <div class="stat-row"><span>🪙</span><div class="bar"><i class="fill" style="width: 34%; background: var(--yellow);"></i></div><b>3</b></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="s1" data-title="Что это за игра">
+        <div class="section-header"><div class="num">1</div><h2>Что это за игра</h2></div>
+        <p class="lead">Это оффлайн 2.5D карточный пазл для телефона. Игрок строит двор на поле <strong>6×6</strong>: каждый ход выбирает одну из трёх карточек и ставит объект на клетку.</p>
+        <blockquote>Объекты остаются на поле. Двор не очищается. Линии не исчезают. Ряды не пропадают.</blockquote>
+        <p>Игрок постепенно собирает финальный двор, который в конце можно показать друзьям. Главная цель — набрать как можно больше очков, не уронив уют ниже порога, и открыть редкие крафты.</p>
+      </section>
+
+      <section class="section" id="s2" data-title="Поле">
+        <div class="section-header"><div class="num">2</div><h2>Поле</h2></div>
+        <div class="compare">
+          <div class="mvp-list">
+            <h3>В MVP</h3>
+            <p>Поле: <strong>6×6</strong>, всего 36 клеток.</p>
+            <ul>
+              <li>объекты крупные;</li>
+              <li>хорошо видно бабушку, самокат, лавочку, машину;</li>
+              <li>удобно нажимать пальцем;</li>
+              <li>финальный двор помещается на экране;</li>
+              <li>36 ходов — нормальная короткая сессия;</li>
+              <li>ЖКХ-действия удлиняют партию.</li>
+            </ul>
+          </div>
+          <div class="not-list">
+            <h3>Не в MVP</h3>
+            <ul>
+              <li>5×5 и 7×7;</li>
+              <li>особые карты;</li>
+              <li>дворы с препятствиями;</li>
+              <li>зимние и ночные варианты поля.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="s3" data-title="Карточки">
+        <div class="section-header"><div class="num">3</div><h2>Карточки</h2></div>
+        <p class="lead">Снизу всегда есть <strong>3 карточки</strong>. Каждая карточка — один объект: дерево, лавочка, клумба, машина, бабушка, самокат, подъезд, мусорка, парковка.</p>
+        <div class="timeline">
+          <div class="step"><div class="dot">1</div><div class="card"><h4>Выбрал карточку</h4><p>Игрок берёт одну из трёх карточек снизу.</p></div></div>
+          <div class="step"><div class="dot">2</div><div class="card blue"><h4>Навёл на поле</h4><p>Игра показывает плюсы, минусы и глаза.</p></div></div>
+          <div class="step"><div class="dot">3</div><div class="card yellow"><h4>Поставил объект</h4><p>Игрок фиксирует объект на выбранной клетке.</p></div></div>
+          <div class="step"><div class="dot">4</div><div class="card orange"><h4>Получил эффект</h4><p>Начисляются очки, уют, хаос, комбинации или крафт.</p></div></div>
+          <div class="step"><div class="dot">5</div><div class="card violet"><h4>Карточка заменилась</h4><p>На её месте сразу появляется новая карточка.</p></div></div>
+        </div>
+        <h3>Не в MVP</h3>
+        <p>Колоды, редактирование колоды, прокачка карточек, покупка карточек, редкие карточки из сундуков и карточки с уровнями.</p>
+      </section>
+
+      <section class="section" id="s4" data-title="Основные показатели">
+        <div class="section-header"><div class="num">4</div><h2>Основные показатели</h2></div>
+        <div class="grid four">
+          <div class="card blue"><h4>🏆 Очки</h4><p>Главный рекорд партии: постановки, соседства, комбинации, крафты, высокий уют, финальное состояние двора.</p></div>
+          <div class="card"><h4>🌿 Уют</h4><p>Показатель выживания. Старт: 50. Максимум: 100. Проигрыш ниже 15.</p></div>
+          <div class="card orange"><h4>🔥 Хаос</h4><p>Риск, мемность, финальный тип двора и некоторые крафты. Может быть полезен при контроле.</p></div>
+          <div class="card yellow"><h4>🪙 ЖКХ-жетоны</h4><p>Ресурс контроля: замена карточек, перестановка и удаление объектов.</p></div>
+        </div>
+        <blockquote>Фраза проигрыша: “Жильцы перестали выходить во двор.”</blockquote>
+      </section>
+
+      <section class="section" id="s5" data-title="ЖКХ-действия">
+        <div class="section-header"><div class="num">5</div><h2>ЖКХ-действия</h2></div>
+        <p class="lead">ЖКХ-жетоны нужны, чтобы игра не была тупым рандомом. В MVP фиксируются три простых действия.</p>
+        <div class="grid three">
+          <div class="card yellow"><h4>🃏 Удалить карточку</h4><p><strong>Цена:</strong> 1 ЖКХ-жетон. Игрок удаляет одну из трёх карточек снизу и получает новую.</p></div>
+          <div class="card blue"><h4>🔁 Переставить объект</h4><p><strong>Цена:</strong> 1 жетон на пустую клетку, 2 жетона при обмене с занятой клеткой.</p></div>
+          <div class="card red"><h4>🧹 Удалить поставленную клетку</h4><p><strong>Цена:</strong> 2 жетона. Уже поставленный объект удаляется с поля.</p></div>
+        </div>
+        <blockquote>Крафты должны быть крафтами, ЖКХ-жетоны — простыми действиями. Не смешиваем две системы.</blockquote>
+      </section>
+
+      <section class="section" id="s6" data-title="Плюсы, минусы и глаза">
+        <div class="section-header"><div class="num">6</div><h2>Плюсы, минусы и глаза</h2></div>
+        <p class="lead">Когда игрок берёт карточку и водит её над полем, игра заранее показывает, что произойдёт.</p>
+        <div class="grid three">
+          <div class="card"><h4>➕ Плюс</h4><p>Положительное влияние на двор: дерево рядом с лавочкой, клумба рядом с деревом, фонарь рядом с подъездом, бабушка рядом с лавочкой.</p></div>
+          <div class="card red"><h4>➖ Минус</h4><p>Отрицательное влияние: самокат рядом с бабушкой, мусорка рядом с подъездом, машина рядом с клумбой, парковка рядом с детской площадкой.</p></div>
+          <div class="card violet"><h4>👁️ Глаз</h4><p>Означает только одно: если поставить сюда, может сработать крафт или событие. Это знак редкости.</p></div>
+        </div>
+        <blockquote>Глаз — не просто плюс и не просто минус. Игрок должен думать: “Опа, тут что-то особенное.”</blockquote>
+      </section>
+
+      <section class="section" id="s7" data-title="Обычные соседства">
+        <div class="section-header"><div class="num">7</div><h2>Обычные соседства</h2></div>
+        <p class="lead">В MVP обычные соседства работают по четырём сторонам: сверху, снизу, слева и справа. Диагонали не считаем.</p>
+        <div class="grid two">
+          <div class="card"><h4>Хорошие примеры</h4><p>Лавочка рядом с деревом — плюс. Машина рядом с парковкой — плюс или нейтрально.</p></div>
+          <div class="card red"><h4>Плохие примеры</h4><p>Самокат рядом с бабушкой — минус. Машина рядом с клумбой — минус.</p></div>
+        </div>
+        <h3>Не в MVP</h3>
+        <p>Диагональные связи, связи через одну клетку, зоны влияния 2–3 клетки, сложные ауры, проценты влияния, высота объектов и направление объекта.</p>
+      </section>
+
+      <section class="section" id="s8" data-title="Обычные комбинации">
+        <div class="section-header"><div class="num">8</div><h2>Обычные комбинации</h2></div>
+        <p class="lead">Обычные комбинации — не события. Они дают очки, уют, иногда ЖКХ-жетон и маленькую красивую анимацию.</p>
+        <div class="grid two">
+          <div class="card"><h4>🌳 Тихий уголок</h4><p>Лавочка + дерево + клумба. Предметы соединены сторонами. Эффект: +уют, +очки, возможно +1 жетон.</p></div>
+          <div class="card blue"><h4>🏢 Нормальный подъезд</h4><p>Подъезд + дорожка + фонарь. Эффект: +уют, +очки.</p></div>
+          <div class="card"><h4>🛝 Детская зона</h4><p>Детская площадка + дерево + лавочка. Эффект: +уют, +очки.</p></div>
+          <div class="card orange"><h4>👵 Бабушкин пост</h4><p>Бабушка + лавочка + подъезд. Эффект: +уют, немного +хаос, +очки.</p></div>
+          <div class="card yellow"><h4>🅿️ Парковочный компромисс</h4><p>Парковка + машина + дорожка. Эффект: +очки, небольшой +хаос, без сильного падения уюта.</p></div>
+        </div>
+        <h3>Не в MVP</h3>
+        <p>Длинные цепочки обычных комбинаций, 20–30 обычных комбинаций, сложные бонусы, скрытые обычные комбинации и многоуровневые обычные комбинации.</p>
+      </section>
+
+      <section class="section" id="s9" data-title="Крафты и события">
+        <div class="section-header"><div class="num">9</div><h2>Крафты / события</h2></div>
+        <p class="lead">Крафты — редкие события. Они должны быть редкими, мощными, визуально заметными, желанными, коллекционными и влияющими на игру.</p>
+        <blockquote>Крафт — это не просто “+10 очков”. Игрок собрал редкую группу предметов, игра показала большое событие, появился особый объект, а рецепт добавился в книгу крафтов.</blockquote>
+      </section>
+
+      <section class="section" id="s10" data-title="Как срабатывают крафты">
+        <div class="section-header"><div class="num">10</div><h2>Как именно срабатывают крафты</h2></div>
+        <p class="lead">Крафты срабатывают не по порядку постановки и не только в линию. Главное условие: все предметы рецепта соединены сторонами в одну группу.</p>
+        <div class="grid two">
+          <div class="card"><h4>✅ Любая компактная форма</h4><div class="mini-board"><span class="mini-cell"></span><span class="mini-cell on">🌳</span><span class="mini-cell on">🪑</span><span class="mini-cell"></span><span class="mini-cell"></span><span class="mini-cell"></span><span class="mini-cell"></span><span class="mini-cell on">🌷</span><span class="mini-cell on">💡</span><span class="mini-cell"></span><span class="mini-cell"></span><span class="mini-cell"></span><span class="mini-cell"></span><span class="mini-cell on">🛝</span><span class="mini-cell"></span></div><p>Линия, уголок, зигзаг или компактная группа — всё подходит.</p></div>
+          <div class="card red"><h4>❌ Диагональ не соединяет</h4><div class="mini-board"><span class="mini-cell on">🌳</span><span class="mini-cell"></span><span class="mini-cell on">🪑</span><span class="mini-cell"></span><span class="mini-cell"></span><span class="mini-cell"></span><span class="mini-cell on">🌷</span><span class="mini-cell"></span><span class="mini-cell"></span><span class="mini-cell"></span><span class="mini-cell"></span><span class="mini-cell"></span><span class="mini-cell on">💡</span><span class="mini-cell"></span><span class="mini-cell"></span></div><p>Диагональные касания в MVP не считаются.</p></div>
+        </div>
+      </section>
+
+      <section class="section" id="s11" data-title="Почему не порядок и не линия">
+        <div class="section-header"><div class="num">11</div><h2>Почему не порядок и не линия</h2></div>
+        <div class="grid three">
+          <div class="card red"><h4>Почему не порядок</h4><p>Игроку будет трудно понять, почему тот же набор предметов в другом порядке не работает. Это будет бесить.</p></div>
+          <div class="card red"><h4>Почему не только линия</h4><p>На поле 6×6 линии быстро душат игрока: мало места, крафты редкие, собрать 4–5 предметов сложно.</p></div>
+          <div class="card"><h4>Почему группа лучше</h4><p>Это понятно, визуально читается, легко объяснить, легко кодить и позволяет делать красивые дворики.</p></div>
+        </div>
+        <blockquote>Правило для игрока: поставь нужные предметы рядом так, чтобы они касались сторонами.</blockquote>
+      </section>
+
+      <section class="section" id="s12" data-title="Техническое правило крафта">
+        <div class="section-header"><div class="num">12</div><h2>Техническое правило крафта</h2></div>
+        <p class="lead">После каждого действия игра проверяет только область вокруг изменённой клетки. Крафт должен включать хотя бы одну клетку, изменённую на этом ходу.</p>
+        <div class="timeline">
+          <div class="step"><div class="dot">1</div><div class="card"><h4>Игрок ставит или переставляет объект</h4><p>Изменённая клетка становится точкой проверки.</p></div></div>
+          <div class="step"><div class="dot">2</div><div class="card blue"><h4>Игра смотрит ближайшие клетки</h4><p>Проверяется область вокруг изменённого места.</p></div></div>
+          <div class="step"><div class="dot">3</div><div class="card yellow"><h4>Проверяются рецепты</h4><p>Если нужные предметы соединены сторонами — крафт срабатывает.</p></div></div>
+          <div class="step"><div class="dot">4</div><div class="card violet"><h4>Выбирается приоритет</h4><p>Если возможно несколько крафтов, срабатывает самый редкий или приоритетный.</p></div></div>
+          <div class="step"><div class="dot">5</div><div class="card orange"><h4>Событие и редкий объект</h4><p>Появляется большой экран события, объект на поле и запись в книге крафтов.</p></div></div>
+        </div>
+      </section>
+
+      <section class="section" id="s13" data-title="Что происходит после крафта">
+        <div class="section-header"><div class="num">13</div><h2>Что происходит после крафта</h2></div>
+        <p class="lead">В MVP редкий объект заменяет последнюю поставленную или последнюю перемещённую клетку. Остальные предметы рецепта остаются на поле.</p>
+        <div class="event-screen">
+          <div class="event-inner">
+            <div class="big">🕹️</div>
+            <h3>Новый крафт открыт!</h3>
+            <p><strong>Компьютерный клуб</strong><br />“Во дворе стало шумнее, но очков почему-то больше.”</p>
+          </div>
+        </div>
+        <p>Такой вариант проще объяснить, проще реализовать, игрок понимает, почему объект появился именно там, и финальный двор не ломается.</p>
+      </section>
+
+      <section class="section" id="s14" data-title="Может ли крафт повторяться">
+        <div class="section-header"><div class="num">14</div><h2>Может ли крафт повторяться</h2></div>
+        <p class="lead">Да, крафт может повторяться. Первый раз он открывается в книге крафтов, последующие разы просто дают объект, очки или эффект.</p>
+        <div class="grid two">
+          <div class="card violet"><h4>Первый раз</h4><p>Большой экран: <strong>“Новый крафт открыт!”</strong></p></div>
+          <div class="card blue"><h4>Повторный раз</h4><p>Короткий экран: <strong>“Крафт создан: Компьютерный клуб”</strong></p></div>
+        </div>
+      </section>
+
+      <section class="section" id="s15" data-title="Книга крафтов">
+        <div class="section-header"><div class="num">15</div><h2>Книга крафтов</h2></div>
+        <p class="lead">В меню есть раздел “Книга крафтов”. В нём много закрытых страниц с вопросительными знаками. Закрытые крафты не дают подсказок.</p>
+        <div class="grid four">
+          <div class="object-item"><span>???</span><small>Закрыто</small></div>
+          <div class="object-item"><span>🕹️</span><small>Компьютерный клуб</small></div>
+          <div class="object-item"><span>🏛️</span><small>Совет дома</small></div>
+          <div class="object-item"><span>???</span><small>Закрыто</small></div>
+        </div>
+        <p>На открытой странице видно название крафта, картинку редкого объекта, предметы, схему соединения и краткое описание эффекта.</p>
+      </section>
+
+      <section class="section" id="s16" data-title="Двухступенчатые крафты">
+        <div class="section-header"><div class="num">16</div><h2>Двухступенчатые крафты</h2></div>
+        <p class="lead">Не в MVP. Но архитектурно нужно предусмотреть, что редкий объект тоже может быть ингредиентом будущего крафта.</p>
+        <blockquote>Например: Компьютерный клуб → будущий ингредиент для Кибердвора.</blockquote>
+      </section>
+
+      <section class="section" id="s17" data-title="Редкие крафты MVP">
+        <div class="section-header"><div class="num">17</div><h2>Редкие крафты MVP</h2></div>
+        <p class="lead">В MVP достаточно 5 крафтов: уютный, хаосный, социальный, денежный/очковый и странный мемный.</p>
+        <div class="grid two">
+          <article class="recipe-card"><div class="recipe-top"><div><span class="tag">Уютный</span><h3>Идеальный дворик</h3></div><div class="rare-icon">🌈</div></div><p><strong>Состав:</strong> дерево, лавочка, клумба, фонарь, детская площадка.</p><p><strong>Эффект:</strong> сильно повышает уют, даёт много очков и красивую финальную карточку.</p></article>
+          <article class="recipe-card"><div class="recipe-top"><div><span class="tag">Социальный</span><h3>Совет дома</h3></div><div class="rare-icon">🏛️</div></div><p><strong>Состав:</strong> бабушка, лавочка, подъезд, фонарь.</p><p><strong>Эффект:</strong> повышает уют рядом с подъездом, снижает вред от хаосных объектов рядом, даёт ЖКХ-жетоны.</p></article>
+          <article class="recipe-card"><div class="recipe-top"><div><span class="tag">Мемный / хаосный</span><h3>Компьютерный клуб</h3></div><div class="rare-icon">🕹️</div></div><p><strong>Состав:</strong> подъезд, самокат, фонарь, дорожка, лавочка.</p><p><strong>Эффект:</strong> много очков, больше хаоса, плюс к самокату, минус к бабушке.</p></article>
+          <article class="recipe-card"><div class="recipe-top"><div><span class="tag">Рискованный очковый</span><h3>Парковочная империя</h3></div><div class="rare-icon">🅿️</div></div><p><strong>Состав:</strong> машина, машина, парковка, парковка, дорожка.</p><p><strong>Эффект:</strong> очень много очков, много хаоса, снижает уют вокруг.</p></article>
+          <article class="recipe-card"><div class="recipe-top"><div><span class="tag">Хаосный / мемный</span><h3>Домовой чат</h3></div><div class="rare-icon">📱</div></div><p><strong>Состав:</strong> подъезд, бабушка, самокат, мусорка, лавочка.</p><p><strong>Эффект:</strong> хаос, очки, возможное снижение уюта, сильное влияние на финальный вердикт.</p></article>
+        </div>
+      </section>
+
+      <section class="section" id="s18" data-title="Никакого починить в нужной зоне">
+        <div class="section-header"><div class="num">18</div><h2>Никакого “починить в нужной зоне” в крафтах</h2></div>
+        <blockquote>Собрал нужные предметы рядом — получил крафт.</blockquote>
+        <p>Не надо сначала чинить, потом ставить, потом активировать, потом выбирать зону и потом понимать, почему не сработало. ЖКХ-действия отдельно. Крафты отдельно.</p>
+      </section>
+
+      <section class="section" id="s19" data-title="Базовые объекты MVP">
+        <div class="section-header"><div class="num">19</div><h2>Базовые объекты MVP</h2></div>
+        <p class="lead">В MVP остаются 12 базовых объектов. Этого достаточно для плюсов, минусов, обычных комбинаций, 5 крафтов и разнообразия партий.</p>
+        <div class="object-grid">
+          <div class="object-item"><span>🌳</span><small>дерево</small></div>
+          <div class="object-item"><span>🪑</span><small>лавочка</small></div>
+          <div class="object-item"><span>🌷</span><small>клумба</small></div>
+          <div class="object-item"><span>💡</span><small>фонарь</small></div>
+          <div class="object-item"><span>🛝</span><small>детская площадка</small></div>
+          <div class="object-item"><span>🏢</span><small>подъезд</small></div>
+          <div class="object-item"><span>🧱</span><small>дорожка</small></div>
+          <div class="object-item"><span>🗑️</span><small>мусорка</small></div>
+          <div class="object-item"><span>🅿️</span><small>парковка</small></div>
+          <div class="object-item"><span>🚗</span><small>машина</small></div>
+          <div class="object-item"><span>👵</span><small>бабушка</small></div>
+          <div class="object-item"><span>🛴</span><small>самокат</small></div>
+        </div>
+        <h3>Не в MVP</h3>
+        <p>Лужа, гараж, голуби, дети, активист, подвал, магазин, киоск, охранник, шлагбаум, дворник.</p>
+      </section>
+
+      <section class="section" id="s20" data-title="Редкие объекты MVP">
+        <div class="section-header"><div class="num">20</div><h2>Редкие объекты MVP</h2></div>
+        <p class="lead">Редкие объекты появляются только через крафты и выглядят заметно иначе: больше деталей, свечение, уникальная рамка, особая анимация появления, повышенная ценность.</p>
+        <div class="object-grid">
+          <div class="object-item"><span>🌈</span><small>Идеальный дворик</small></div>
+          <div class="object-item"><span>🏛️</span><small>Совет дома</small></div>
+          <div class="object-item"><span>🕹️</span><small>Компьютерный клуб</small></div>
+          <div class="object-item"><span>🅿️</span><small>Парковочная империя</small></div>
+          <div class="object-item"><span>📱</span><small>Домовой чат</small></div>
+        </div>
+      </section>
+
+      <section class="section" id="s21" data-title="Влияние редких объектов">
+        <div class="section-header"><div class="num">21</div><h2>Как редкий объект влияет на игру</h2></div>
+        <div class="grid two">
+          <div class="card"><h4>🌈 Идеальный дворик</h4><p>+20 уюта, +500 очков, соседние уютные объекты дают больше очков.</p></div>
+          <div class="card yellow"><h4>🏛️ Совет дома</h4><p>+10 уюта, +2 ЖКХ-жетона, снижает минусы от самокатов рядом.</p></div>
+          <div class="card orange"><h4>🕹️ Компьютерный клуб</h4><p>+800 очков, +15 хаоса, плюс к самокату рядом, минус к бабушке рядом.</p></div>
+          <div class="card red"><h4>🅿️ Парковочная империя</h4><p>+1000 очков, +25 хаоса, -10 уюта, машины рядом дают больше очков.</p></div>
+          <div class="card violet"><h4>📱 Домовой чат</h4><p>+700 очков, +20 хаоса, -5 уюта, сильно влияет на финальный вердикт.</p></div>
+        </div>
+        <p>Цифры потом балансируются.</p>
+      </section>
+
+      <section class="section" id="s22" data-title="Как игрок понимает крафт до постановки">
+        <div class="section-header"><div class="num">22</div><h2>Как игрок понимает крафт до постановки</h2></div>
+        <p class="lead">Когда игрок держит карточку над клеткой, игра симулирует постановку. Если после постановки получится крафт, на нужных клетках появляется глаз.</p>
+        <div class="grid two">
+          <div class="card violet"><h4>Если крафт уже открыт</h4><p>Можно показать название: <strong>“Компьютерный клуб”</strong>.</p></div>
+          <div class="card yellow"><h4>Если крафт закрыт</h4><p>Показываем только: <strong>“???”</strong>.</p></div>
+        </div>
+        <blockquote>Игрок понимает: “Тут будет что-то особенное”, но не получает бесплатную подсказку для всех закрытых крафтов.</blockquote>
+      </section>
+
+      <section class="section" id="s23" data-title="Оптимизация и нагрузка">
+        <div class="section-header"><div class="num">23</div><h2>Оптимизация и нагрузка</h2></div>
+        <p class="lead">С точки зрения устройства игра лёгкая: поле 6×6, максимум 36 клеток, объектов мало, крафтов в MVP 5, серверов и сложного AI нет.</p>
+        <div class="highlight"><strong>Правило оптимизации MVP:</strong> не проверять всю игру каждый кадр. Проверять только при наведении на новую клетку, постановке, перестановке, удалении или замене карточки.</div>
+      </section>
+
+      <section class="section" id="s24" data-title="Игровой цикл партии">
+        <div class="section-header"><div class="num">24</div><h2>Игровой цикл партии</h2></div>
+        <div class="timeline">
+          <div class="step"><div class="dot">▶</div><div class="card"><h4>Старт</h4><p>Пустой двор 6×6. Очки: 0, уют: 50, хаос: 0, ЖКХ-жетоны: 0. Снизу 3 карточки.</p></div></div>
+          <div class="step"><div class="dot">👆</div><div class="card blue"><h4>Ход</h4><p>Игрок берёт карточку. При наведении видит плюсы, минусы и глаза.</p></div></div>
+          <div class="step"><div class="dot">✨</div><div class="card yellow"><h4>После постановки</h4><p>Игра считает эффекты, проверяет комбинации и крафты, запускает событие, заменяет карточку.</p></div></div>
+          <div class="step"><div class="dot">🪙</div><div class="card orange"><h4>ЖКХ-действия</h4><p>В любой момент можно заменить карточку, перенести объект, поменять два объекта местами или удалить объект.</p></div></div>
+          <div class="step"><div class="dot">🏁</div><div class="card violet"><h4>Конец партии</h4><p>Партия заканчивается, если заполнены все 36 клеток или уют упал ниже порога.</p></div></div>
+        </div>
+      </section>
+
+      <section class="section" id="s25" data-title="Экран результата">
+        <div class="section-header"><div class="num">25</div><h2>Экран результата</h2></div>
+        <p class="lead">После партии показывается финальный экран: двор, очки, уют, хаос, найденные крафты, тип двора, смешной вердикт, кнопки “Поделиться” и “Играть ещё”.</p>
+        <div class="grid three">
+          <div class="card"><h4>“Жить можно, если не читать домовой чат.”</h4></div>
+          <div class="card orange"><h4>“Двор красивый, но парковка победила.”</h4></div>
+          <div class="card"><h4>“Бабушки одобрили 62% решений.”</h4></div>
+          <div class="card blue"><h4>“Уютно, пока не приедет самокат.”</h4></div>
+          <div class="card red"><h4>“Газон был лишним.”</h4></div>
+          <div class="card yellow"><h4>“Этот двор собрался на честном ЖКХ.”</h4></div>
+        </div>
+      </section>
+
+      <section class="section" id="s26" data-title="Шаринг">
+        <div class="section-header"><div class="num">26</div><h2>Шаринг</h2></div>
+        <p class="lead">В MVP нужна кнопка “Поделиться”, которая открывает системное меню Android.</p>
+        <blockquote>Смотри, какой двор я собрал в “Панельки: Собери двор”. Попробуй собрать такой же или ещё хуже.</blockquote>
+        <div class="compare">
+          <div class="mvp-list"><h3>Вариант А — проще</h3><p>Шарить только текст.</p></div>
+          <div class="mvp-list"><h3>Вариант Б — лучше</h3><p>Шарить картинку финального экрана + текст. Если технически получится без боли, лучше делать этот вариант.</p></div>
+        </div>
+      </section>
+
+      <section class="section" id="s27" data-title="Сохранения">
+        <div class="section-header"><div class="num">27</div><h2>Сохранения</h2></div>
+        <div class="compare">
+          <div class="mvp-list"><h3>В MVP</h3><ul><li>сохранять открытые крафты;</li><li>сохранять настройки звука;</li><li>возможно сохранять лучший счёт.</li></ul></div>
+          <div class="not-list"><h3>Не в MVP</h3><ul><li>история всех дворов;</li><li>галерея скриншотов;</li><li>облачные сохранения;</li><li>аккаунт;</li><li>сервер;</li><li>глобальные рекорды.</li></ul></div>
+        </div>
+      </section>
+
+      <section class="section" id="s28" data-title="Визуал">
+        <div class="section-header"><div class="num">28</div><h2>Визуал</h2></div>
+        <p class="lead">Стиль: яркий 2.5D изометрический двор-диорама. Не реализм и не серость, а маленький красивый абсурдный двор.</p>
+        <div class="grid three">
+          <div class="card"><h4>Крупные объекты</h4><p>Силуэты читаемые, один стиль, минимум визуального шума.</p></div>
+          <div class="card blue"><h4>Мягкая динамика</h4><p>Тени, bounce, приятные анимации, сочные реакции.</p></div>
+          <div class="card violet"><h4>Редкость видна</h4><p>Свечение, уникальная рамка, анимация появления.</p></div>
+        </div>
+        <h3>Обязательные эффекты MVP</h3>
+        <ul>
+          <li>постановка объекта с мягким bounce;</li>
+          <li>плюсы/минусы при наведении;</li>
+          <li>глаза при возможном крафте;</li>
+          <li>вспышка обычной комбинации;</li>
+          <li>большой экран открытия крафта;</li>
+          <li>редкий объект крутится/светится;</li>
+          <li>финальный экран двора.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="s29" data-title="Большой экран крафта">
+        <div class="section-header"><div class="num">29</div><h2>Большой экран крафта</h2></div>
+        <p class="lead">Когда срабатывает крафт: экран затемняется, появляется редкий объект, он крупно крутится, есть свечение, название, короткое описание и кнопка “Ок” или авто-продолжение.</p>
+        <div class="event-screen"><div class="event-inner"><div class="big">🕹️</div><h3>Компьютерный клуб</h3><p>Во дворе стало шумнее, но очков почему-то больше.</p></div></div>
+      </section>
+
+      <section class="section" id="s30" data-title="Книга крафтов экран">
+        <div class="section-header"><div class="num">30</div><h2>Книга крафтов</h2></div>
+        <p class="lead">В главном меню есть кнопка “Книга крафтов”. Внутри — сетка страниц, закрытые страницы с ???, открытые страницы с названием и рецептом, без подсказок для закрытых.</p>
+        <details open><summary>Открытая страница показывает</summary><div class="details-body"><ul><li>название;</li><li>картинку результата;</li><li>список ингредиентов;</li><li>схему расположения, как игрок собрал крафт;</li><li>короткое описание.</li></ul></div></details>
+        <h3>Не в MVP</h3>
+        <p>Клики по ингредиентам, объяснение каждого элемента, дерево “из чего скрафчен крафт”, двухступенчатые рецепты, подсказки, статистика и поиск.</p>
+      </section>
+
+      <section class="section" id="s31" data-title="Экраны игры">
+        <div class="section-header"><div class="num">31</div><h2>Экраны игры</h2></div>
+        <div class="grid three">
+          <div class="card"><h4>Главное меню</h4><p>Играть, Книга крафтов, Настройки.</p></div>
+          <div class="card blue"><h4>Игровой экран</h4><p>Показатели сверху, поле 6×6 по центру, 3 карточки снизу, кнопка ЖКХ и пауза.</p></div>
+          <div class="card yellow"><h4>Меню ЖКХ</h4><p>Заменить карточку, переставить объект, удалить объект.</p></div>
+          <div class="card violet"><h4>Экран крафта</h4><p>Большой красивый экран события.</p></div>
+          <div class="card orange"><h4>Экран результата</h4><p>Финальный двор, очки, уют, хаос, крафты, вердикт, поделиться.</p></div>
+          <div class="card"><h4>Настройки</h4><p>Звук, музыка, вибрация.</p></div>
+        </div>
+      </section>
+
+      <section class="section" id="s32" data-title="Что входит в MVP">
+        <div class="section-header"><div class="num">32</div><h2>Что входит в MVP</h2></div>
+        <div class="mvp-list">
+          <ol>
+            <li>Unity + C#.</li><li>Android APK.</li><li>Подготовка под RuStore.</li><li>Поле 6×6.</li><li>3 карточки снизу.</li><li>Мгновенная замена использованной карточки.</li><li>12 базовых объектов.</li><li>Очки.</li><li>Уют.</li><li>Хаос.</li><li>Проигрыш при низком уюте.</li><li>Финал при заполненном поле.</li><li>ЖКХ-жетоны.</li><li>Замена карточки за 1 жетон.</li><li>Перенос объекта на пустую клетку за 1 жетон.</li><li>Обмен двух объектов местами за 2 жетона.</li><li>Удаление поставленного объекта за 2 жетона.</li><li>Плюсы при хорошем влиянии.</li><li>Минусы при плохом влиянии.</li><li>Глаза при возможном крафте.</li><li>Обычные комбинации без больших событий.</li><li>5 редких крафтов.</li><li>Большой экран крафта.</li><li>Появление редкого объекта на поле.</li><li>Книга крафтов.</li><li>Сохранение открытых крафтов.</li><li>Экран результата.</li><li>Кнопка “Поделиться”.</li><li>Красивые анимации.</li><li>2.5D/изометрический визуал.</li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="section" id="s33" data-title="Что не входит в MVP">
+        <div class="section-header"><div class="num">33</div><h2>Что не входит в MVP</h2></div>
+        <div class="not-list">
+          <ol>
+            <li>Онлайн.</li><li>Сервер.</li><li>Глобальный рейтинг.</li><li>Аккаунты.</li><li>Донат.</li><li>Реклама.</li><li>Магазин скинов.</li><li>История всех партий.</li><li>Галерея дворов.</li><li>Облачные сохранения.</li><li>100 крафтов.</li><li>Двухступенчатые крафты.</li><li>Подсказки для закрытых крафтов.</li><li>Подробные описания каждого ингредиента.</li><li>Клики по элементам в книге крафтов.</li><li>Цепочки крафтов.</li><li>Прокачка карточек.</li><li>Редактирование колоды.</li><li>Ежедневный двор.</li><li>События с условиями типа “починить в нужной зоне”.</li><li>Сложные ЖКХ-действия.</li><li>Диагональные связи.</li><li>Ауры на несколько клеток.</li><li>Разные размеры поля.</li><li>Мультиплеер.</li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="section" id="s34" data-title="Продуктовое правило">
+        <div class="section-header"><div class="num">34</div><h2>Самое важное продуктовое правило</h2></div>
+        <p class="lead">Нельзя перегружать MVP. В игре должно быть три простых вопроса.</p>
+        <div class="grid three">
+          <div class="card"><h4>1. Куда поставить карточку?</h4><p>Игрок смотрит на плюсы, минусы и глаза.</p></div>
+          <div class="card yellow"><h4>2. Нужно ли потратить ЖКХ-жетон?</h4><p>Игрок решает: заменить карточку, переставить объект или удалить объект.</p></div>
+          <div class="card violet"><h4>3. Получится ли крафт?</h4><p>Игрок пытается собрать редкие рецепты.</p></div>
+        </div>
+        <blockquote>Если механика не укладывается в эти три вопроса — она не для MVP.</blockquote>
+      </section>
+
+      <section class="section" id="s35" data-title="Финальное описание MVP">
+        <div class="section-header"><div class="num">35</div><h2>Финальное описание MVP одной фразой</h2></div>
+        <blockquote>«Панельки: Собери двор» — это мобильный оффлайн-пазл, где игрок на поле 6×6 строит двор из карточек, удерживает уют выше критического порога, использует ЖКХ-жетоны для перестановок и удаления, открывает редкие крафты из соединённых предметов и делится финальным двором через системную кнопку “Поделиться”.</blockquote>
+        <div class="hero-callout">Ставь предметы. Не убей уют. Собери крафт. Покажи двор друзьям.</div>
+      </section>
+
+      <footer class="footer">
+        <h2>Документ MVP v0.5</h2>
+        <p>HTML-прототип оформлен как дизайн-документ: навигация, поиск, интерактивная тема, визуальные карточки и изометрический двор.</p>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    const board = document.getElementById('isoBoard');
+    for (let y = 0; y < 6; y++) {
+      for (let x = 0; x < 6; x++) {
+        const tile = document.createElement('div');
+        tile.className = 'tile';
+        tile.style.left = `calc(${x} * (100% / 6))`;
+        tile.style.top = `calc(${y} * (100% / 6))`;
+        tile.style.animationDelay = `${(x + y) * 0.04}s`;
+        board.appendChild(tile);
+      }
+    }
+
+    const sections = [...document.querySelectorAll('.section')];
+    const toc = document.getElementById('toc');
+    sections.forEach(section => {
+      const id = section.id;
+      const number = section.querySelector('.num')?.textContent || '';
+      const title = section.dataset.title || section.querySelector('h2')?.textContent || id;
+      const link = document.createElement('a');
+      link.href = `#${id}`;
+      link.innerHTML = `<b>${number}</b><span>${title}</span>`;
+      toc.appendChild(link);
+    });
+
+    const tocLinks = [...document.querySelectorAll('.toc a')];
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          tocLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === `#${entry.target.id}`));
+        }
+      });
+    }, { rootMargin: '-30% 0px -60% 0px', threshold: 0.01 });
+    sections.forEach(section => observer.observe(section));
+
+    function updateProgress() {
+      const doc = document.documentElement;
+      const total = doc.scrollHeight - doc.clientHeight;
+      const pct = total > 0 ? (doc.scrollTop / total) * 100 : 0;
+      document.getElementById('progress').style.width = `${pct}%`;
+    }
+    document.addEventListener('scroll', updateProgress, { passive: true });
+    updateProgress();
+
+    function applySearch(value) {
+      const q = value.trim().toLowerCase();
+      sections.forEach(section => {
+        const text = section.innerText.toLowerCase();
+        section.classList.toggle('hidden-by-search', q && !text.includes(q));
+      });
+      tocLinks.forEach(link => {
+        const target = document.querySelector(link.getAttribute('href'));
+        link.style.display = target?.classList.contains('hidden-by-search') ? 'none' : 'grid';
+      });
+    }
+
+    const search = document.getElementById('search');
+    const mobileSearch = document.getElementById('mobileSearch');
+    [search, mobileSearch].forEach(input => {
+      input?.addEventListener('input', e => {
+        applySearch(e.target.value);
+        if (input === search && mobileSearch) mobileSearch.value = e.target.value;
+        if (input === mobileSearch && search) search.value = e.target.value;
+      });
+    });
+
+    function toggleTheme() {
+      const current = document.documentElement.dataset.theme;
+      const next = current === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      localStorage.setItem('panelki-theme', next);
+    }
+
+    document.querySelectorAll('[data-action="theme"]').forEach(btn => btn.addEventListener('click', toggleTheme));
+    document.querySelectorAll('[data-action="print"]').forEach(btn => btn.addEventListener('click', () => window.print()));
+
+    const savedTheme = localStorage.getItem('panelki-theme');
+    if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+
+    document.querySelectorAll('.recipe-card, .object-item, .card').forEach(el => {
+      el.addEventListener('pointermove', e => {
+        const rect = el.getBoundingClientRect();
+        const x = ((e.clientX - rect.left) / rect.width - 0.5) * 6;
+        const y = ((e.clientY - rect.top) / rect.height - 0.5) * -6;
+        el.style.transform = `perspective(700px) rotateX(${y}deg) rotateY(${x}deg)`;
+      });
+      el.addEventListener('pointerleave', () => {
+        el.style.transform = '';
+      });
+    });
+  </script>
+</body>
+</html>
